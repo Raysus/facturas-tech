@@ -9,7 +9,7 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
     {
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
 
-        var baseDir = Directory.GetCurrentDirectory(); // cuando corres dotnet ef, esto es la carpeta del csproj
+        var baseDir = Directory.GetCurrentDirectory();
         var dbPath = Path.Combine(baseDir, "invoices.db");
 
         Console.WriteLine($"[DB-MIGRATIONS] Using SQLite at: {dbPath}");

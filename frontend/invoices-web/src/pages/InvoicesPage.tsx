@@ -205,7 +205,6 @@ export default function InvoicesPage() {
                 method: payMethod.trim() ? payMethod.trim() : undefined,
             });
 
-            // ✅ refresca datos sin perder selección
             await loadDetail(detail.invoiceNumber);
             await runSearch(true);
             await refreshReports();
@@ -400,7 +399,7 @@ export default function InvoicesPage() {
                                             key={r.invoiceNumber}
                                             className={selected === r.invoiceNumber ? "activeRow" : ""}
                                             onClick={() => {
-                                                if (detailLoading) return; // 🔒 evita clicks mientras carga detalle
+                                                if (detailLoading) return;
                                                 loadDetail(r.invoiceNumber);
                                             }}
                                             style={{

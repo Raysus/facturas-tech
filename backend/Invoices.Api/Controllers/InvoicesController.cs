@@ -1,7 +1,7 @@
 using Invoices.Api.Data;
 using Invoices.Api.Dtos;
 using Invoices.Api.Models;
-using Invoices.Api.Seed; // para usar RecalculateInvoiceComputedFields
+using Invoices.Api.Seed;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -65,7 +65,6 @@ public class InvoicesController : ControllerBase
         if (parsedPaymentStatus is not null)
             q = q.Where(i => i.PaymentStatus == parsedPaymentStatus.Value);
 
-        // 🔥 Traemos a memoria y calculamos sums en cliente (LINQ to Objects)
         var invoices = await q
             .OrderByDescending(i => i.InvoiceDate)
             .ToListAsync(ct);
@@ -173,7 +172,6 @@ public class InvoicesController : ControllerBase
         if (!includeInconsistent)
             q = q.Where(i => !i.IsInconsistent);
 
-        // ✅ Trae a memoria (evita Sum(decimal) en SQL)
         var invoices = await q.ToListAsync(ct);
 
         var list = invoices.Select(i =>
@@ -276,7 +274,6 @@ public class InvoicesController : ControllerBase
 
         if (invoice is null) return NotFound("Factura no encontrada.");
 
-        // ✅ Cálculos en memoria (SQLite friendly)
         var cnSum = invoice.CreditNotes.Sum(cn => cn.Amount);
         var paidSum = invoice.Payments.Sum(p => p.Amount);
         var balance = Math.Max(0m, invoice.TotalAmount - cnSum - paidSum);
@@ -323,7 +320,6 @@ public class InvoicesController : ControllerBase
         if (req.Amount <= 0)
             return BadRequest("Amount debe ser > 0.");
 
-        // AsSplitQuery solo para evitar el warning de múltiples includes (no es obligatorio)
         var invoice = await _db.Invoices
             .AsSplitQuery()
             .Include(i => i.CreditNotes)
@@ -345,11 +341,10 @@ public class InvoicesController : ControllerBase
         if (req.Amount > balance)
             return BadRequest($"El pago ({req.Amount}) excede el saldo actual ({balance}).");
 
-        // ✅ Insert explícito (evita que EF intente UPDATE por confusión de tracking)
         var payment = new Payment
         {
             Id = Guid.NewGuid(),
-            InvoiceId = invoice.Id, // FK apunta al Guid PK de Invoice
+            InvoiceId = invoice.Id,
             Method = string.IsNullOrWhiteSpace(req.Method) ? null : req.Method.Trim(),
             PaidAt = DateTime.UtcNow,
             Amount = req.Amount
@@ -357,7 +352,6 @@ public class InvoicesController : ControllerBase
 
         _db.Payments.Add(payment);
 
-        // ✅ Recalcular SOLO estados (sin tocar payments existentes)
         var effectiveTotal = Math.Max(0m, invoice.TotalAmount - cnSum);
         var newPaidSum = paidSum + req.Amount;
 
